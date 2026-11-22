@@ -22,6 +22,11 @@ const DEFAULT_FILTERS = {
   pv: 'any', vat: 'any', photosReady: false, hideRejected: true, days: '', sort: 'newest',
 };
 const DEFAULT_CALC = { down: 30, rate: 5, term: 25, costs: 20, vatRate: '0' };
+const DEFAULT_MORTGAGE = { down: 30, rate: 5, term: 25, costs: 20, minSurplus: -100, vatRate: 0 };
+const VIEW_ONLY_FILTERS = ['sort', 'days'];
+const CONDITION_TEXT = { new_build: 'новостройка', resale: 'вторичка', off_plan: 'строится' };
+const PV_TEXT = { yes: 'фотовольтаика', yes_or_provision: 'фотовольтаика или подготовка' };
+const VAT_TEXT = { plus: 'НДС сверху', none: 'без НДС' };
 
 const COLUMNS = [
   'id', 'title', 'segment', 'listing_type', 'property_type', 'price', 'sqm', 'price_per_sqm', 'bedrooms',
@@ -44,6 +49,7 @@ function loadSettings() {
   }
 }
 function saveSettings() {
+  if (editing) return;
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify({ filters, calc }));
   } catch {
@@ -56,6 +62,8 @@ let total = 0;
 let requestId = 0;
 let map = null;
 let markers = null;
+let rules = [];
+let editing = null;
 
 function monthlyPayment(principal, ratePct, years) {
   const months = years * 12;
@@ -323,19 +331,212 @@ function bindControls() {
   });
 }
 
+const ruleFilters = (f) => Object.fromEntries(Object.entries(f).filter(([key]) => !VIEW_ONLY_FILTERS.includes(key)));
+
+function range(min, max, unit) {
+  if (min !== '' && max !== '') return `${min}–${max}${unit}`;
+  if (min !== '') return `от ${min}${unit}`;
+  return max !== '' ? `до ${max}${unit}` : '';
+}
+
+function describeFilters(f) {
+  const beds = f.beds.map((b) => (b === '0' ? 'студия' : b === FOUR_OR_MORE ? '4+' : b));
+  return [
+    `${f.segment === 'house' ? 'Дома' : 'Квартиры'}, ${f.deal === 'rent' ? 'аренда' : 'продажа'}`,
+    f.cities.length ? f.cities.join(', ') : 'все города',
+    f.district.trim() ? `район «${f.district.trim()}»` : '',
+    f.sea !== '' ? `до моря ≤ ${f.sea} км` : '',
+    range(f.pmin, f.pmax, ' €'),
+    range(f.smin, f.smax, ' м²'),
+    beds.length ? `спальни: ${beds.join(', ')}` : '',
+    CONDITION_TEXT[f.condition] ?? '',
+    f.year !== '' ? `построен с ${f.year}` : '',
+    PV_TEXT[f.pv] ?? '',
+    f.deal === 'buy' ? VAT_TEXT[f.vat] ?? '' : '',
+    f.photosReady ? 'только реальные фото' : f.hideRejected ? 'без отсеянных по фото' : '',
+  ].filter(Boolean).join(' · ');
+}
+
+function showView(view) {
+  const alerts = view === 'alerts';
+  $('app').hidden = alerts;
+  $('alerts-view').hidden = !alerts;
+  for (const tab of document.querySelectorAll('.tab')) tab.setAttribute('aria-pressed', String(tab.dataset.view === view));
+  if (alerts) loadRules();
+}
+
+async function loadRules() {
+  $('rules-msg').textContent = 'Загрузка…';
+  const { data, error } = await db.from('alert_rules').select('*').order('id');
+  if (error) {
+    $('rules-msg').textContent = `Не удалось загрузить: ${error.message}`;
+    return;
+  }
+  rules = data;
+  $('rules-msg').textContent = rules.length ? '' : 'Алертов пока нет.';
+  $('rules').innerHTML = rules.map(ruleCard).join('');
+  for (const rule of rules) loadDeliveries(rule.id);
+}
+
+async function loadDeliveries(ruleId) {
+  const { data, count: sent, error } = await db
+    .from('alert_deliveries')
+    .select('sent_at', { count: 'exact' })
+    .eq('rule_id', ruleId)
+    .order('sent_at', { ascending: false })
+    .limit(1);
+  const el = $(`sent-${ruleId}`);
+  if (!el) return;
+  if (error) el.textContent = `история не загрузилась: ${error.message}`;
+  else el.textContent = sent ? `отправлено ${count.format(sent)}, последний ${new Date(data[0].sent_at).toLocaleString('ru-RU')}` : 'ещё не срабатывал';
+}
+
+function numberField(rule, key, label, value, attrs) {
+  return `<div><label for="${key}-${rule.id}">${label}</label><input id="${key}-${rule.id}" data-field="${key}" type="number" value="${esc(value ?? '')}" ${attrs}></div>`;
+}
+
+function ruleCard(rule) {
+  const m = rule.mortgage ?? DEFAULT_MORTGAGE;
+  const vatOptions = [['0', 'как указана'], ['5', 'с НДС 5%'], ['19', 'с НДС 19%']]
+    .map(([v, label]) => `<option value="${v}"${String(m.vatRate) === v ? ' selected' : ''}>${label}</option>`).join('');
+  return `<form class="rule" data-rule="${rule.id}" data-enabled="${rule.enabled}">
+    <div class="rule-head">
+      <input type="text" data-field="name" value="${esc(rule.name)}" aria-label="Название" required>
+      <label class="check"><input type="checkbox" data-field="enabled"${rule.enabled ? ' checked' : ''}> включён</label>
+    </div>
+    <div class="rule-filters">${esc(describeFilters({ ...DEFAULT_FILTERS, ...rule.filters }))}
+      <button type="button" class="link" data-action="edit-filters">изменить фильтры</button></div>
+    <div class="rule-grid">
+      ${numberField(rule, 'max_age_years', 'Дом не старше, лет', rule.max_age_years, 'min="1" max="100" step="1" placeholder="любой"')}
+      ${numberField(rule, 'max_per_run', 'Не больше алертов за запуск', rule.max_per_run, 'min="1" max="100" step="1" required')}
+    </div>
+    <label class="check"><input type="checkbox" data-field="mortgage_on"${rule.mortgage ? ' checked' : ''}> аренда покрывает ипотеку (только квартиры на продажу с оценкой аренды)</label>
+    <div class="rule-grid" data-mortgage${rule.mortgage ? '' : ' hidden'}>
+      ${numberField(rule, 'down', 'Взнос, %', m.down, 'min="0" max="100" step="5"')}
+      ${numberField(rule, 'rate', 'Ставка, % годовых', m.rate, 'min="0" max="20" step="0.1"')}
+      ${numberField(rule, 'term', 'Срок, лет', m.term, 'min="5" max="40" step="1"')}
+      ${numberField(rule, 'costs', 'Расходы, % аренды', m.costs, 'min="0" max="60" step="1"')}
+      ${numberField(rule, 'minSurplus', 'Остаток после платежа не меньше, €/мес', m.minSurplus, 'step="50" title="−100 — допустима доплата до €100 в месяц"')}
+      <div><label for="vatRate-${rule.id}">Если НДС сверху, считать цену</label><select id="vatRate-${rule.id}" data-field="vatRate">${vatOptions}</select></div>
+    </div>
+    <div class="rule-actions">
+      <button type="submit">Сохранить</button>
+      <span class="muted small" id="sent-${rule.id}"></span>
+      <span class="small" data-status role="status"></span>
+      <button type="button" class="link danger" data-action="delete">Удалить</button>
+    </div>
+  </form>`;
+}
+
+function readRuleForm(form) {
+  const field = (name) => form.querySelector(`[data-field="${name}"]`);
+  const num = (name) => Number(field(name).value);
+  const maxAge = field('max_age_years').value;
+  return {
+    name: field('name').value.trim(),
+    enabled: field('enabled').checked,
+    max_age_years: maxAge === '' ? null : Number(maxAge),
+    max_per_run: num('max_per_run'),
+    mortgage: field('mortgage_on').checked
+      ? { down: num('down'), rate: num('rate'), term: num('term'), costs: num('costs'), minSurplus: num('minSurplus'), vatRate: num('vatRate') }
+      : null,
+    updated_at: new Date().toISOString(),
+  };
+}
+
+async function saveRule(id, changes, statusEl) {
+  if (statusEl) statusEl.textContent = 'Сохраняем…';
+  const { error } = await db.from('alert_rules').update(changes).eq('id', id);
+  if (statusEl) statusEl.textContent = error ? `Не сохранилось: ${error.message}` : 'Сохранено';
+  return !error;
+}
+
+async function createRuleFromFilters() {
+  const f = ruleFilters(filters);
+  const { error } = await db.from('alert_rules').insert({ name: describeFilters(f).slice(0, 80), filters: f, max_age_years: null, mortgage: null });
+  if (error) {
+    $('count').textContent = `Алерт не создан: ${error.message}`;
+    return;
+  }
+  location.hash = 'alerts';
+}
+
+function startEditingFilters(rule) {
+  editing = { id: rule.id, name: rule.name, before: filters };
+  filters = { ...DEFAULT_FILTERS, ...rule.filters, sort: filters.sort, days: '' };
+  $('rule-edit-text').textContent = `Фильтры алерта «${rule.name}». Результаты ниже — то, что подходит сейчас.`;
+  $('rule-edit').hidden = false;
+  $('make-alert').hidden = true;
+  location.hash = '';
+  fillControls();
+  fetchPage(true);
+}
+
+async function finishEditingFilters(save) {
+  if (save && !(await saveRule(editing.id, { filters: ruleFilters(filters), updated_at: new Date().toISOString() }))) {
+    $('rule-edit-text').textContent = 'Не сохранилось, попробуйте ещё раз.';
+    return;
+  }
+  filters = editing.before;
+  editing = null;
+  $('rule-edit').hidden = true;
+  $('make-alert').hidden = false;
+  fillControls();
+  fetchPage(true);
+  if (save) location.hash = 'alerts';
+}
+
+function bindRules() {
+  $('make-alert').addEventListener('click', createRuleFromFilters);
+  $('rule-edit-save').addEventListener('click', () => finishEditingFilters(true));
+  $('rule-edit-cancel').addEventListener('click', () => finishEditingFilters(false));
+  for (const tab of document.querySelectorAll('.tab')) {
+    tab.addEventListener('click', () => { location.hash = tab.dataset.view === 'alerts' ? 'alerts' : ''; });
+  }
+  window.addEventListener('hashchange', () => showView(location.hash === '#alerts' ? 'alerts' : 'market'));
+  $('rules').addEventListener('change', (e) => {
+    if (e.target.dataset.field === 'mortgage_on') e.target.closest('form').querySelector('[data-mortgage]').hidden = !e.target.checked;
+  });
+  $('rules').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const id = Number(form.dataset.rule);
+    const changes = readRuleForm(form);
+    if (await saveRule(id, changes, form.querySelector('[data-status]'))) {
+      form.dataset.enabled = String(changes.enabled);
+      Object.assign(rules.find((r) => r.id === id), changes);
+    }
+  });
+  $('rules').addEventListener('click', async (e) => {
+    const action = e.target.dataset.action;
+    if (!action) return;
+    const form = e.target.closest('form');
+    const rule = rules.find((r) => r.id === Number(form.dataset.rule));
+    if (action === 'edit-filters') startEditingFilters(rule);
+    if (action === 'delete' && confirm(`Удалить алерт «${rule.name}»?`)) {
+      const { error } = await db.from('alert_rules').delete().eq('id', rule.id);
+      if (error) form.querySelector('[data-status]').textContent = `Не удалилось: ${error.message}`;
+      else loadRules();
+    }
+  });
+}
+
 let started = false;
 async function start() {
   const { data } = await db.auth.getSession();
   const session = data.session;
   $('login').hidden = Boolean(session);
-  $('app').hidden = !session;
+  $('tabs').hidden = !session;
   $('logout').hidden = !session;
   $('who').textContent = session?.user?.email ?? '';
+  if (!session) $('app').hidden = true;
   if (!session || started) return;
   started = true;
   fillControls();
   bindControls();
+  bindRules();
   fetchPage(true);
+  showView(location.hash === '#alerts' ? 'alerts' : 'market');
 }
 
 $('login-form').addEventListener('submit', async (e) => {
@@ -348,5 +549,5 @@ $('login-form').addEventListener('submit', async (e) => {
   $('login-msg').textContent = error ? `Не получилось: ${error.message}` : 'Ссылка отправлена. Откройте письмо на этом устройстве.';
 });
 $('logout').addEventListener('click', async () => { await db.auth.signOut(); location.reload(); });
-db.auth.onAuthStateChange((event) => { if (event === 'SIGNED_IN' && $('app').hidden) start(); });
+db.auth.onAuthStateChange((event) => { if (event === 'SIGNED_IN' && !started) start(); });
 start();

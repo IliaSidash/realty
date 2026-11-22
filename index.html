@@ -11,6 +11,10 @@
 <body>
   <header class="bar">
     <h1>Недвижимость Кипра</h1>
+    <nav id="tabs" class="tabs" hidden>
+      <button type="button" class="tab" data-view="market">Витрина</button>
+      <button type="button" class="tab" data-view="alerts">Алерты</button>
+    </nav>
     <span id="who" class="muted"></span>
     <button id="logout" type="button" class="link" hidden>Выйти</button>
   </header>
@@ -104,6 +108,11 @@
     </aside>
 
     <section class="results">
+      <div id="rule-edit" class="rule-edit" hidden>
+        <span id="rule-edit-text"></span>
+        <button id="rule-edit-save" type="button">Сохранить в алерт</button>
+        <button id="rule-edit-cancel" type="button" class="link">Отмена</button>
+      </div>
       <div class="toolbar">
         <span id="count" class="muted"></span>
         <div class="toolbar-right">
@@ -116,6 +125,7 @@
             <option value="yield">Выше доходность</option>
           </select>
           <button id="toggle-map" type="button">Карта</button>
+          <button id="make-alert" type="button">🔔 Алерт по фильтрам</button>
         </div>
       </div>
       <div id="map" hidden></div>
@@ -123,6 +133,12 @@
       <button id="more" type="button" class="more" hidden>Показать ещё</button>
     </section>
   </main>
+
+  <section id="alerts-view" class="alerts" hidden>
+    <p class="muted">Алерты приходят в Telegram о новых и подешевевших объявлениях. Сбор проверяет правила каждые полчаса. Новый алерт создаётся на витрине: настройте фильтры и нажмите «🔔 Алерт по фильтрам».</p>
+    <p id="rules-msg" class="msg" role="status"></p>
+    <div id="rules" class="rules"></div>
+  </section>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
   <script type="module" src="app.js"></script>
