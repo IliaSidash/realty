@@ -24,9 +24,10 @@ export interface Filters {
   hideRejected: boolean
   days: string
   sort: Sort
+  groupDuplicates: boolean
 }
 
-export type RuleFilters = Omit<Filters, 'days' | 'sort'>
+export type RuleFilters = Omit<Filters, 'days' | 'sort' | 'groupDuplicates'>
 
 export const CITIES = ['Limassol', 'Larnaca', 'Paphos', 'Nicosia', 'Famagusta']
 export const FOUR_OR_MORE = '4'
@@ -36,7 +37,7 @@ export const BEDROOM_CHOICES: [string, string][] = [['0', 'студия'], ['1',
 export const DEFAULT_FILTERS: Filters = {
   segment: 'apartment', deal: 'buy', cities: [], district: '', sea: '',
   pmin: '', pmax: '', smin: '', smax: '', beds: [], condition: 'any', year: '',
-  pv: 'any', vat: 'any', photosReady: false, hideRejected: true, days: '', sort: 'newest',
+  pv: 'any', vat: 'any', photosReady: false, hideRejected: true, days: '', sort: 'newest', groupDuplicates: true,
 }
 
 export const CONDITION_OPTIONS: [Condition, string][] = [
@@ -66,7 +67,7 @@ const VAT_TEXT: Partial<Record<VatFilter, string>> = { plus: 'НДС сверх�
 
 export const bedroomsIn = (beds: string[]) => beds.flatMap((b) => (b === FOUR_OR_MORE ? FOUR_OR_MORE_BEDROOMS : [Number(b)]))
 
-export function ruleFilters({ days: _days, sort: _sort, ...rest }: Filters): RuleFilters {
+export function ruleFilters({ days: _days, sort: _sort, groupDuplicates: _groupDuplicates, ...rest }: Filters): RuleFilters {
   return rest
 }
 

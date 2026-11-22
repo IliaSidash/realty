@@ -92,6 +92,9 @@ export function FiltersPanel({ idPrefix, filters, onFilters, calc, onCalc, onRes
         <CheckField id={id('photos-ready')} checked={filters.photosReady} onChange={(photosReady) => onFilters({ photosReady })}>
           только с проверенными реальными фото
         </CheckField>
+        <CheckField id={id('group-duplicates')} checked={filters.groupDuplicates} onChange={(groupDuplicates) => onFilters({ groupDuplicates })}>
+          один объект — одна карточка (сводить объявления разных агентств)
+        </CheckField>
         <CheckField id={id('hide-rejected')} checked={filters.hideRejected} onChange={(hideRejected) => onFilters({ hideRejected })}>
           скрыть отсеянные по фото (рендеры, стройка, снято)
         </CheckField>

@@ -37,13 +37,15 @@ export interface Listing {
   is_new_build: boolean | null
   vat: string | null
   pv: string | null
+  dup_group: number | null
+  dup_count: number
 }
 
 const COLUMNS = [
   'id', 'title', 'segment', 'listing_type', 'property_type', 'price', 'sqm', 'price_per_sqm', 'bedrooms',
   'city', 'district', 'url', 'lat', 'lng', 'photo_url', 'first_seen_at',
   'est_rent', 'est_rent_low', 'est_rent_high', 'est_basis', 'est_yield',
-  'sea_km', 'build_year', 'age_verdict', 'photo_verdict', 'is_new_build', 'vat', 'pv',
+  'sea_km', 'build_year', 'age_verdict', 'photo_verdict', 'is_new_build', 'vat', 'pv', 'dup_group', 'dup_count',
 ].join(',')
 
 const ORDER: Record<Filters['sort'], [string, { ascending: boolean; nullsFirst?: boolean }]> = {
@@ -80,6 +82,7 @@ export async function fetchListings(f: Filters, offset: number): Promise<{ rows:
   if (f.deal === 'buy' && f.vat === 'none') q = q.in('vat', VAT_NONE)
   if (f.photosReady) q = q.eq('photo_verdict', 'ready')
   else if (f.hideRejected) q = q.or(`photo_verdict.is.null,photo_verdict.not.in.(${PHOTO_REJECTED.join(',')})`)
+  if (f.groupDuplicates) q = q.eq('dup_primary', true)
   if (f.days !== '') q = q.gte('first_seen_at', new Date(Date.now() - Number(f.days) * DAY_MS).toISOString())
 
   const [column, options] = ORDER[f.sort]
@@ -91,6 +94,24 @@ export async function fetchListings(f: Filters, offset: number): Promise<{ rows:
     est_rent: l.est_rent === null ? null : Number(l.est_rent),
   }))
   return { rows, total: count ?? 0 }
+}
+
+export interface DuplicateListing {
+  id: number
+  url: string
+  price: number
+  first_seen_at: string | null
+}
+
+export async function fetchDuplicates(group: number): Promise<DuplicateListing[]> {
+  const { data, error } = await db
+    .from('residential_listings')
+    .select('id,url,price,first_seen_at')
+    .eq('dup_group', group)
+    .eq('status', 'active')
+    .order('price')
+  if (error) throw new Error(error.message)
+  return data.map((d) => ({ ...d, price: Number(d.price) }))
 }
 
 export async function fetchPriceHistory(listingId: number): Promise<string> {

@@ -5,6 +5,7 @@ import { Card } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
 import {
   eur,
+  fetchDuplicates,
   fetchPriceHistory,
   isFresh,
   isOffPlan,
@@ -14,6 +15,7 @@ import {
   seaText,
   VAT_ON_TOP,
   type Calc,
+  type DuplicateListing,
   type Listing,
 } from '@/lib/listings'
 
@@ -78,6 +80,44 @@ function Mortgage({ l, calc }: { l: Listing; calc: Calc }) {
   )
 }
 
+const LISTINGS_WORD: Record<string, string> = { one: 'объявление', few: 'объявления', many: 'объявлений', other: 'объявления' }
+const plural = new Intl.PluralRules('ru-RU')
+
+function Duplicates({ l }: { l: Listing }) {
+  const [items, setItems] = useState<DuplicateListing[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  if (l.dup_group === null || l.dup_count < 2) return null
+  const others = (items ?? []).filter((d) => d.id !== l.id)
+  const load = async () => {
+    try {
+      setItems(await fetchDuplicates(l.dup_group!))
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+  return (
+    <div className="text-sm">
+      {items === null ? (
+        <Button variant="link" size="sm" className="h-auto p-0" onClick={load}>
+          ещё {l.dup_count - 1} {LISTINGS_WORD[plural.select(l.dup_count - 1)]} этого объекта
+        </Button>
+      ) : (
+        <ul className="grid gap-0.5 text-muted-foreground">
+          {others.map((d) => (
+            <li key={d.id}>
+              <a href={d.url} target="_blank" rel="noopener" className="text-foreground hover:underline">объявление {d.id}</a>
+              {' · '}<span className="tabular-nums">{eur.format(d.price)}</span>
+              {d.first_seen_at ? ` · с ${new Date(d.first_seen_at).toLocaleDateString('ru-RU')}` : ''}
+            </li>
+          ))}
+          {others.length === 0 && <li>других активных объявлений нет</li>}
+        </ul>
+      )}
+      {error && <p className="text-destructive">Не удалось загрузить: {error}</p>}
+    </div>
+  )
+}
+
 export function ListingCard({ l, calc }: { l: Listing; calc: Calc }) {
   const [history, setHistory] = useState<string | null>(null)
   const meta = [
@@ -109,6 +149,7 @@ export function ListingCard({ l, calc }: { l: Listing; calc: Calc }) {
           {stateTags(l).map(([tone, text]) => <Badge key={text} variant="secondary" className={TONE[tone]}>{text}</Badge>)}
         </div>
         <Mortgage l={l} calc={calc} />
+        <Duplicates l={l} />
         <div>
           <Button variant="link" size="sm" className="h-auto p-0" onClick={async () => setHistory(await fetchPriceHistory(l.id))}>
             история цены
