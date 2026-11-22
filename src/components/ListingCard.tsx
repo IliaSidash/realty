@@ -1,0 +1,121 @@
+import { useState } from 'react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { cn } from '@/lib/utils'
+import {
+  eur,
+  fetchPriceHistory,
+  isFresh,
+  isOffPlan,
+  isRent,
+  mortgage,
+  roomsText,
+  seaText,
+  VAT_ON_TOP,
+  type Calc,
+  type Listing,
+} from '@/lib/listings'
+
+type Tone = 'good' | 'warn' | 'plain'
+
+const TONE: Record<Tone, string> = {
+  good: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
+  warn: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
+  plain: '',
+}
+
+function stateTags(l: Listing): [Tone, string][] {
+  const tags: [Tone, string][] = []
+  if (isOffPlan(l)) tags.push(['warn', 'строится'])
+  else if (l.is_new_build) tags.push(['good', 'новостройка'])
+  else if (l.is_new_build === false) tags.push(['plain', 'вторичка'])
+  if (l.photo_verdict === 'ready') tags.push(['good', 'фото: готовая'])
+  if (l.photo_verdict === 'removed') tags.push(['warn', 'снято'])
+  if (l.photo_verdict === 'old') tags.push(['warn', 'фото: старая'])
+  if (l.pv === 'yes') tags.push(['good', '☀️ фотовольтаика'])
+  if (l.pv === 'provision') tags.push(['plain', '☀️ подготовка под фотовольтаику'])
+  if (isFresh(l)) tags.push(['good', 'новое объявление'])
+  return tags
+}
+
+function Prices({ l }: { l: Listing }) {
+  if (isRent(l)) {
+    return <span className="text-base font-semibold tabular-nums whitespace-nowrap">{eur.format(l.price)}<span className="font-normal text-muted-foreground">/мес</span></span>
+  }
+  const price = <span className="text-base font-semibold tabular-nums whitespace-nowrap">{eur.format(l.price)}</span>
+  if (!VAT_ON_TOP.includes(l.vat ?? '')) {
+    const note = l.vat === 'included' ? 'НДС включён / не взимается' : l.vat === 'likely_none' ? 'вероятно без НДС' : ''
+    return <>{price}{note && <span className="text-xs text-muted-foreground">{note}</span>}</>
+  }
+  return (
+    <>
+      {price}
+      <span className="text-xs text-amber-700 dark:text-amber-400">{l.vat === 'plus' ? 'НДС сверху' : 'вероятно НДС сверху'}:</span>
+      <span className="flex flex-wrap gap-x-2.5 text-xs sm:justify-end">
+        <span>с 5% <b className="tabular-nums">{eur.format(l.price * 1.05)}</b></span>
+        <span>с 19% <b className="tabular-nums">{eur.format(l.price * 1.19)}</b></span>
+      </span>
+    </>
+  )
+}
+
+function Mortgage({ l, calc }: { l: Listing; calc: Calc }) {
+  if (isRent(l) || l.segment !== 'apartment' || l.est_rent === null) return null
+  const m = mortgage(l, calc)
+  return (
+    <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 border-t border-dashed pt-2 text-sm">
+      <Badge className={cn('tabular-nums', m.surplus >= 0 ? TONE.good : 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300')}>
+        {m.surplus >= 0 ? '+' : '−'}{eur.format(Math.abs(m.surplus))}/мес
+      </Badge>
+      <span>
+        аренда ≈ <span className="font-medium tabular-nums">{eur.format(l.est_rent)}</span> ({eur.format(l.est_rent_low ?? 0)}–{eur.format(l.est_rent_high ?? 0)}
+        {l.est_basis === 'city' ? ', по городу' : ''})
+      </span>
+      <span>платёж <span className="font-medium tabular-nums">{eur.format(m.payment)}</span>{m.price !== l.price ? ` от ${eur.format(m.price)}` : ''}</span>
+      <span>доходность {m.yieldPct.toFixed(1).replace('.', ',')}%</span>
+    </div>
+  )
+}
+
+export function ListingCard({ l, calc }: { l: Listing; calc: Calc }) {
+  const [history, setHistory] = useState<string | null>(null)
+  const meta = [
+    `${l.city}${l.district ? `, ${l.district}` : ''}`,
+    l.property_type ?? '',
+    roomsText(l),
+    l.sqm ? `${Math.round(l.sqm)} м²` : '',
+    !isRent(l) && l.price_per_sqm ? `${eur.format(l.price_per_sqm)}/м²` : '',
+    l.build_year ? `${l.build_year} г.` : '',
+    seaText(l.sea_km),
+  ].filter(Boolean)
+
+  return (
+    <Card className="grid gap-0 py-0 sm:grid-cols-[200px_minmax(0,1fr)]">
+      <a href={l.url} target="_blank" rel="noopener" className="block min-h-36 bg-muted">
+        {l.photo_url
+          ? <img src={l.photo_url} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-full max-h-56 object-cover sm:max-h-none" />
+          : <div className="grid h-full min-h-36 place-items-center text-sm text-muted-foreground">нет фото</div>}
+      </a>
+      <div className="grid min-w-0 gap-2 p-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <a href={l.url} target="_blank" rel="noopener" className="min-w-0 flex-[1_1_220px] font-medium hover:underline">{l.title}</a>
+          <div className="flex flex-col items-start gap-0.5 sm:items-end sm:text-right"><Prices l={l} /></div>
+        </div>
+        <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
+          {meta.map((m) => <span key={m}>{m}</span>)}
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {stateTags(l).map(([tone, text]) => <Badge key={text} variant="secondary" className={TONE[tone]}>{text}</Badge>)}
+        </div>
+        <Mortgage l={l} calc={calc} />
+        <div>
+          <Button variant="link" size="sm" className="h-auto p-0" onClick={async () => setHistory(await fetchPriceHistory(l.id))}>
+            история цены
+          </Button>
+          {history && <p className="text-sm text-muted-foreground">{history}</p>}
+        </div>
+      </div>
+    </Card>
+  )
+}
