@@ -1,4 +1,4 @@
-import { BellPlusIcon, MapIcon, SlidersHorizontalIcon } from 'lucide-react'
+import { BellPlusIcon, MapIcon, SlidersHorizontalIcon, XIcon } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Alert, AlertAction, AlertDescription } from '@/components/ui/alert'
@@ -31,6 +31,7 @@ export function Marketplace({ editing, onEditDone, onOpenAlerts }: {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [mapOpen, setMapOpen] = useState(false)
+  const [selectedId, setSelectedId] = useState<number | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
   const beforeEditing = useRef<Filters | null>(null)
   const requestId = useRef(0)
@@ -66,6 +67,8 @@ export function Marketplace({ editing, onEditDone, onOpenAlerts }: {
     const timer = setTimeout(() => load(filters, 0), REFETCH_DELAY_MS)
     return () => clearTimeout(timer)
   }, [filters, load])
+
+  const selected = listings.find((l) => l.id === selectedId)
 
   const patchFilters = (patch: Partial<Filters>) => setFilters((f) => ({ ...f, ...patch }))
   const patchCalc = (patch: Partial<Calc>) => setCalc((c) => ({ ...c, ...patch }))
@@ -154,8 +157,16 @@ export function Marketplace({ editing, onEditDone, onOpenAlerts }: {
 
         {mapOpen && (
           <Suspense fallback={<Skeleton className="h-[420px] rounded-xl" />}>
-            <ListingMap listings={listings} />
+            <ListingMap listings={listings} selectedId={selectedId} onSelect={setSelectedId} />
           </Suspense>
+        )}
+        {mapOpen && selected && (
+          <div className="relative rounded-xl ring-2 ring-primary">
+            <ListingCard l={selected} calc={calc} />
+            <Button variant="secondary" size="icon-sm" className="absolute -top-3 -right-3 rounded-full shadow" aria-label="Закрыть" onClick={() => setSelectedId(null)}>
+              <XIcon />
+            </Button>
+          </div>
         )}
 
         <div className="flex flex-col gap-3">
