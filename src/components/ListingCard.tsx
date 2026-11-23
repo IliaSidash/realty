@@ -8,6 +8,7 @@ import {
   fetchDuplicates,
   fetchPriceHistory,
   isFresh,
+  isFromTelegram,
   isOffPlan,
   isRent,
   mortgage,
@@ -29,6 +30,7 @@ const TONE: Record<Tone, string> = {
 
 function stateTags(l: Listing): [Tone, string][] {
   const tags: [Tone, string][] = []
+  if (isFromTelegram(l)) tags.push(['plain', 'из Telegram'])
   if (isOffPlan(l)) tags.push(['warn', 'строится'])
   else if (l.is_new_build) tags.push(['good', 'новостройка'])
   else if (l.is_new_build === false) tags.push(['plain', 'вторичка'])
@@ -105,7 +107,7 @@ function Duplicates({ l }: { l: Listing }) {
         <ul className="grid gap-0.5 text-muted-foreground">
           {others.map((d) => (
             <li key={d.id}>
-              <a href={d.url} target="_blank" rel="noopener" className="text-foreground hover:underline">объявление {d.id}</a>
+              <a href={d.url} target="_blank" rel="noopener" className="text-foreground hover:underline">{isFromTelegram(d) ? 'пост в Telegram' : `объявление ${d.id}`}</a>
               {' · '}<span className="tabular-nums">{eur.format(d.price)}</span>
               {d.first_seen_at ? ` · с ${new Date(d.first_seen_at).toLocaleDateString('ru-RU')}` : ''}
             </li>

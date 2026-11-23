@@ -39,13 +39,14 @@ export interface Listing {
   pv: string | null
   dup_group: number | null
   dup_count: number
+  source: string
 }
 
 const COLUMNS = [
   'id', 'title', 'segment', 'listing_type', 'property_type', 'price', 'sqm', 'price_per_sqm', 'bedrooms',
   'city', 'district', 'url', 'lat', 'lng', 'photo_url', 'first_seen_at',
   'est_rent', 'est_rent_low', 'est_rent_high', 'est_basis', 'est_yield',
-  'sea_km', 'build_year', 'age_verdict', 'photo_verdict', 'is_new_build', 'vat', 'pv', 'dup_group', 'dup_count',
+  'sea_km', 'build_year', 'age_verdict', 'photo_verdict', 'is_new_build', 'vat', 'pv', 'dup_group', 'dup_count', 'source',
 ].join(',')
 
 const ORDER: Record<Filters['sort'], [string, { ascending: boolean; nullsFirst?: boolean }]> = {
@@ -102,12 +103,13 @@ export interface DuplicateListing {
   url: string
   price: number
   first_seen_at: string | null
+  source: string
 }
 
 export async function fetchDuplicates(group: number): Promise<DuplicateListing[]> {
   const { data, error } = await db
     .from('residential_listings')
-    .select('id,url,price,first_seen_at')
+    .select('id,url,price,first_seen_at,source')
     .eq('dup_group', group)
     .eq('status', 'active')
     .order('price')
@@ -130,6 +132,7 @@ export const eur = new Intl.NumberFormat('ru-RU', { style: 'currency', currency:
 export const count = new Intl.NumberFormat('ru-RU')
 
 export const isRent = (l: Listing) => l.listing_type === 'rent'
+export const isFromTelegram = (l: { source: string }) => l.source === 'telegram'
 export const isOffPlan = (l: Listing) => l.age_verdict === 'off_plan' || l.photo_verdict === 'off_plan'
 export const isFresh = (l: Listing) => l.first_seen_at !== null && Date.now() - Date.parse(l.first_seen_at) < NEW_LISTING_DAYS * DAY_MS
 
