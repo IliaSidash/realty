@@ -80,6 +80,7 @@ export async function fetchListings(f: Filters, offset: number): Promise<{ rows:
   if (f.pv === 'yes_or_provision') q = q.in('pv', ['yes', 'provision'])
   if (f.deal === 'buy' && f.vat === 'plus') q = q.in('vat', VAT_ON_TOP)
   if (f.deal === 'buy' && f.vat === 'none') q = q.in('vat', VAT_NONE)
+  if (f.photosReady || f.hideRejected) q = q.or('age_verdict.is.null,age_verdict.neq.off_plan')
   if (f.photosReady) q = q.eq('photo_verdict', 'ready')
   else if (f.hideRejected) q = q.or(`photo_verdict.is.null,photo_verdict.not.in.(${PHOTO_REJECTED.join(',')})`)
   if (f.groupDuplicates) q = q.eq('dup_primary', true)

@@ -96,7 +96,7 @@ export function FiltersPanel({ idPrefix, filters, onFilters, calc, onCalc, onRes
           один объект — одна карточка (сводить объявления разных агентств)
         </CheckField>
         <CheckField id={id('hide-rejected')} checked={filters.hideRejected} onChange={(hideRejected) => onFilters({ hideRejected })}>
-          скрыть отсеянные по фото (рендеры, стройка, снято)
+          скрыть отсеянные (строится по описанию, рендеры и стройка на фото, снято)
         </CheckField>
       </Section>
 

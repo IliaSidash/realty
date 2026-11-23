@@ -91,6 +91,6 @@ export function describeFilters(f: RuleFilters): string {
     f.year !== '' ? `построен с ${f.year}` : '',
     PV_TEXT[f.pv] ?? '',
     f.deal === 'buy' ? (VAT_TEXT[f.vat] ?? '') : '',
-    f.photosReady ? 'только реальные фото' : f.hideRejected ? 'без отсеянных по фото' : '',
+    f.photosReady ? 'только реальные фото' : f.hideRejected ? 'без отсеянных' : '',
   ].filter(Boolean).join(' · ')
 }
