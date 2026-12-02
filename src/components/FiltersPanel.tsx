@@ -87,6 +87,7 @@ export function FiltersPanel({ idPrefix, filters, onFilters, calc, onCalc, onRes
         </div>
         <SelectField id={id('condition')} label="Состояние" value={filters.condition} options={CONDITION_OPTIONS} onChange={(condition) => onFilters({ condition })} />
         <TextField id={id('year')} label="Построен не раньше" type="number" min={1950} max={2030} step={1} placeholder="любой год" {...text('year')} />
+        <TextField id={id('delivery')} label="Сдача не позже, год" type="number" min={2015} max={2040} step={1} placeholder="любой срок" {...text('delivery')} />
         <SelectField id={id('pv')} label="Фотовольтаика" value={filters.pv} options={PV_OPTIONS} onChange={(pv) => onFilters({ pv })} />
         <SelectField id={id('vat')} label="НДС" value={filters.vat} options={VAT_OPTIONS} onChange={(vat) => onFilters({ vat })} disabled={filters.deal === 'rent'} />
         <CheckField id={id('photos-ready')} checked={filters.photosReady} onChange={(photosReady) => onFilters({ photosReady })}>
@@ -96,7 +97,7 @@ export function FiltersPanel({ idPrefix, filters, onFilters, calc, onCalc, onRes
           один объект — одна карточка (сводить объявления разных агентств)
         </CheckField>
         <CheckField id={id('hide-rejected')} checked={filters.hideRejected} onChange={(hideRejected) => onFilters({ hideRejected })}>
-          скрыть отсеянные (строится по описанию, рендеры и стройка на фото, снято)
+          скрыть отсеянные (строится по описанию, рендеры и стройка на фото, снято; стройку не скрывает, если задан срок сдачи или состояние «строится»)
         </CheckField>
       </Section>
 

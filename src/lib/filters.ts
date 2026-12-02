@@ -18,6 +18,7 @@ export interface Filters {
   beds: string[]
   condition: Condition
   year: string
+  delivery: string
   pv: Pv
   vat: VatFilter
   photosReady: boolean
@@ -36,7 +37,7 @@ export const BEDROOM_CHOICES: [string, string][] = [['0', 'студия'], ['1',
 
 export const DEFAULT_FILTERS: Filters = {
   segment: 'apartment', deal: 'buy', cities: [], district: '', sea: '',
-  pmin: '', pmax: '', smin: '', smax: '', beds: [], condition: 'any', year: '',
+  pmin: '', pmax: '', smin: '', smax: '', beds: [], condition: 'any', year: '', delivery: '',
   pv: 'any', vat: 'any', photosReady: false, hideRejected: true, days: '', sort: 'newest', groupDuplicates: true,
 }
 
@@ -65,6 +66,9 @@ const CONDITION_TEXT: Partial<Record<Condition, string>> = { new_build: 'нов�
 const PV_TEXT: Partial<Record<Pv, string>> = { yes: 'фотовольтаика', yes_or_provision: 'фотовольтаика или подготовка' }
 const VAT_TEXT: Partial<Record<VatFilter, string>> = { plus: 'НДС сверху', none: 'без НДС' }
 
+export const wantsOffPlan = (f: RuleFilters) => f.condition === 'off_plan' || Boolean(f.delivery)
+export const hidesRejected = (f: RuleFilters) => f.hideRejected && !wantsOffPlan(f)
+
 export const bedroomsIn = (beds: string[]) => beds.flatMap((b) => (b === FOUR_OR_MORE ? FOUR_OR_MORE_BEDROOMS : [Number(b)]))
 
 export function ruleFilters({ days: _days, sort: _sort, groupDuplicates: _groupDuplicates, ...rest }: Filters): RuleFilters {
@@ -89,6 +93,7 @@ export function describeFilters(f: RuleFilters): string {
     beds.length ? `спальни: ${beds.join(', ')}` : '',
     CONDITION_TEXT[f.condition] ?? '',
     f.year !== '' ? `построен с ${f.year}` : '',
+    f.delivery ? `сдача до ${f.delivery}` : '',
     PV_TEXT[f.pv] ?? '',
     f.deal === 'buy' ? (VAT_TEXT[f.vat] ?? '') : '',
     f.photosReady ? 'только реальные фото' : f.hideRejected ? 'без отсеянных' : '',

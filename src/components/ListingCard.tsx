@@ -28,10 +28,14 @@ const TONE: Record<Tone, string> = {
   plain: '',
 }
 
+const MONTHS = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек']
+const deliveryText = (l: Listing) => (l.delivery_month ? `${MONTHS[l.delivery_month - 1]} ${l.delivery_year}` : String(l.delivery_year))
+
 function stateTags(l: Listing): [Tone, string][] {
   const tags: [Tone, string][] = []
   if (isFromTelegram(l)) tags.push(['plain', 'из Telegram'])
   if (isOffPlan(l)) tags.push(['warn', 'строится'])
+  if (l.delivery_year) tags.push(['plain', `сдача: ${deliveryText(l)}`])
   else if (l.is_new_build) tags.push(['good', 'новостройка'])
   else if (l.is_new_build === false) tags.push(['plain', 'вторичка'])
   if (l.photo_verdict === 'ready') tags.push(['good', 'фото: готовая'])

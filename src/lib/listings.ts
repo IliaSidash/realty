@@ -1,5 +1,5 @@
 import { db } from './supabase'
-import { bedroomsIn, type Filters } from './filters'
+import { bedroomsIn, hidesRejected, type Filters } from './filters'
 
 export const PAGE_SIZE = 40
 export const VAT_ON_TOP = ['plus', 'likely_plus']
@@ -32,6 +32,8 @@ export interface Listing {
   est_yield: number | null
   sea_km: number | null
   build_year: number | null
+  delivery_year: number | null
+  delivery_month: number | null
   age_verdict: string | null
   photo_verdict: string | null
   is_new_build: boolean | null
@@ -46,7 +48,7 @@ const COLUMNS = [
   'id', 'title', 'segment', 'listing_type', 'property_type', 'price', 'sqm', 'price_per_sqm', 'bedrooms',
   'city', 'district', 'url', 'lat', 'lng', 'photo_url', 'first_seen_at',
   'est_rent', 'est_rent_low', 'est_rent_high', 'est_basis', 'est_yield',
-  'sea_km', 'build_year', 'age_verdict', 'photo_verdict', 'is_new_build', 'vat', 'pv', 'dup_group', 'dup_count', 'source',
+  'sea_km', 'build_year', 'delivery_year', 'delivery_month', 'age_verdict', 'photo_verdict', 'is_new_build', 'vat', 'pv', 'dup_group', 'dup_count', 'source',
 ].join(',')
 
 const ORDER: Record<Filters['sort'], [string, { ascending: boolean; nullsFirst?: boolean }]> = {
@@ -77,13 +79,14 @@ export async function fetchListings(f: Filters, offset: number): Promise<{ rows:
   if (f.condition === 'resale') q = q.eq('is_new_build', false).neq('age_verdict', 'off_plan')
   if (f.condition === 'off_plan') q = q.eq('age_verdict', 'off_plan')
   if (f.year !== '') q = q.gte('build_year', Number(f.year))
+  if (f.delivery) q = q.lte('delivery_year', Number(f.delivery))
   if (f.pv === 'yes') q = q.eq('pv', 'yes')
   if (f.pv === 'yes_or_provision') q = q.in('pv', ['yes', 'provision'])
   if (f.deal === 'buy' && f.vat === 'plus') q = q.in('vat', VAT_ON_TOP)
   if (f.deal === 'buy' && f.vat === 'none') q = q.in('vat', VAT_NONE)
-  if (f.photosReady || f.hideRejected) q = q.or('age_verdict.is.null,age_verdict.neq.off_plan')
+  if (f.photosReady || hidesRejected(f)) q = q.or('age_verdict.is.null,age_verdict.neq.off_plan')
   if (f.photosReady) q = q.eq('photo_verdict', 'ready')
-  else if (f.hideRejected) q = q.or(`photo_verdict.is.null,photo_verdict.not.in.(${PHOTO_REJECTED.join(',')})`)
+  else if (hidesRejected(f)) q = q.or(`photo_verdict.is.null,photo_verdict.not.in.(${PHOTO_REJECTED.join(',')})`)
   if (f.groupDuplicates) q = q.eq('dup_primary', true)
   if (f.days !== '') q = q.gte('first_seen_at', new Date(Date.now() - Number(f.days) * DAY_MS).toISOString())
 
