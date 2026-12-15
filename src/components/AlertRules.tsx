@@ -1,3 +1,4 @@
+import { SlidersHorizontalIcon } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import {
@@ -125,10 +126,12 @@ function RuleCard({ rule, onSaved, onDeleted, onEditFilters }: {
           </div>
         </CardHeader>
         <CardContent className="grid gap-4">
-          <p className="text-sm">
-            {describeFilters({ ...DEFAULT_FILTERS, ...rule.filters })}{' '}
-            <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={onEditFilters}>изменить фильтры</Button>
-          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="min-w-0 flex-[1_1_260px] text-sm">{describeFilters({ ...DEFAULT_FILTERS, ...rule.filters })}</p>
+            <Button type="button" variant="outline" size="sm" onClick={onEditFilters}>
+              <SlidersHorizontalIcon />Изменить фильтры
+            </Button>
+          </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <TextField id={id('age')} label="Дом не старше, лет" type="number" min={1} max={100} placeholder="любой" value={draft.maxAge} onChange={(e) => patch({ maxAge: e.target.value })} />
             <TextField id={id('per-run')} label="Не больше алертов за запуск" type="number" min={1} max={100} required value={draft.maxPerRun} onChange={(e) => patch({ maxPerRun: e.target.value })} />
