@@ -10,6 +10,7 @@ import { FiltersPanel } from '@/components/FiltersPanel'
 import { ListingCard } from '@/components/ListingCard'
 import { DEFAULT_FILTERS, describeFilters, ruleFilters, SORT_OPTIONS, type Filters, type Sort } from '@/lib/filters'
 import { count, fetchListings, PAGE_SIZE, type Calc, type Listing } from '@/lib/listings'
+import { shortDistrict, type DistrictOutline } from '@/lib/districts'
 import type { AlertRule } from '@/lib/rules'
 import { loadSettings, saveSettings } from '@/lib/settings'
 import { db } from '@/lib/supabase'
@@ -71,6 +72,12 @@ export function Marketplace({ editing, onEditDone, onOpenAlerts }: {
   const selected = listings.find((l) => l.id === selectedId)
 
   const patchFilters = (patch: Partial<Filters>) => setFilters((f) => ({ ...f, ...patch }))
+  const toggleDistrict = ({ city, district }: DistrictOutline) => {
+    const name = shortDistrict(city, district)
+    const removing = filters.districts.includes(district)
+    toast(removing ? `Район ${name} убран из фильтра` : `Район ${name} добавлен в фильтр`)
+    patchFilters({ districts: removing ? filters.districts.filter((d) => d !== district) : [...filters.districts, district] })
+  }
   const patchCalc = (patch: Partial<Calc>) => setCalc((c) => ({ ...c, ...patch }))
 
   const finishEditing = async (save: boolean) => {
@@ -157,7 +164,7 @@ export function Marketplace({ editing, onEditDone, onOpenAlerts }: {
 
         {mapOpen && (
           <Suspense fallback={<Skeleton className="h-[420px] rounded-xl" />}>
-            <ListingMap listings={listings} districts={filters.districts} selectedId={selectedId} onSelect={setSelectedId} />
+            <ListingMap listings={listings} districts={filters.districts} cities={filters.cities} onDistrictClick={toggleDistrict} selectedId={selectedId} onSelect={setSelectedId} />
           </Suspense>
         )}
         {mapOpen && selected && (

@@ -1,7 +1,8 @@
 import 'leaflet/dist/leaflet.css'
 import L from 'leaflet'
 import { useEffect, useRef } from 'react'
-import { shortDistrict, useDistrictOutlines } from '@/lib/districts'
+import { districtAt, shortDistrict, useDistrictOutlines, type DistrictOutline } from '@/lib/districts'
+import { CITIES } from '@/lib/filters'
 import { eur, type Listing } from '@/lib/listings'
 
 const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
@@ -19,22 +20,31 @@ const markerStyle = (l: Listing, selected: boolean): L.CircleMarkerOptions => ({
 interface ListingMapProps {
   listings: Listing[]
   districts: string[]
+  cities: string[]
+  onDistrictClick: (district: DistrictOutline) => void
   selectedId: number | null
   onSelect: (id: number) => void
 }
 
-export function ListingMap({ listings, districts, selectedId, onSelect }: ListingMapProps) {
+export function ListingMap({ listings, districts, cities, onDistrictClick, selectedId, onSelect }: ListingMapProps) {
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<{ map: L.Map; markers: L.LayerGroup; outlines: L.LayerGroup } | null>(null)
   const outlines = useDistrictOutlines(districts)
   const markers = useRef(new Map<number, { marker: L.CircleMarker; listing: Listing }>())
   const select = useRef(onSelect)
   select.current = onSelect
+  const districtClick = useRef({ cities, onDistrictClick })
+  districtClick.current = { cities, onDistrictClick }
 
   useEffect(() => {
     const m = L.map(container.current!).setView([34.85, 33.2], 9)
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap contributors' }).addTo(m)
     map.current = { map: m, outlines: L.layerGroup().addTo(m), markers: L.layerGroup().addTo(m) }
+    m.on('click', async (e) => {
+      const { cities: chosen, onDistrictClick: report } = districtClick.current
+      const found = await districtAt(e.latlng.lat, e.latlng.lng, chosen.length ? chosen : CITIES)
+      if (found) report(found)
+    })
     return () => {
       m.remove()
       map.current = null
@@ -50,7 +60,7 @@ export function ListingMap({ listings, districts, selectedId, onSelect }: Listin
     for (const l of listings) {
       if (l.lat === null || l.lng === null) continue
       points.push([l.lat, l.lng])
-      const marker = L.circleMarker([l.lat, l.lng], markerStyle(l, false))
+      const marker = L.circleMarker([l.lat, l.lng], { ...markerStyle(l, false), bubblingMouseEvents: false })
         .bindPopup(`<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener">${escapeHtml(l.title)}</a><br>${eur.format(l.price)}`)
         .on('click', () => select.current(l.id))
         .addTo(layer)
@@ -80,5 +90,10 @@ export function ListingMap({ listings, districts, selectedId, onSelect }: Listin
     markers.current.get(selectedId ?? -1)?.marker.bringToFront()
   }, [listings, selectedId])
 
-  return <div ref={container} className="z-0 h-[420px] rounded-xl border" />
+  return (
+    <div className="grid gap-1">
+      <div ref={container} className="z-0 h-[420px] rounded-xl border" />
+      <p className="text-xs text-muted-foreground">Клик по карте добавляет район в фильтр, клик по выделенному району убирает его.</p>
+    </div>
+  )
 }
