@@ -157,7 +157,7 @@ export function Marketplace({ editing, onEditDone, onOpenAlerts }: {
 
         {mapOpen && (
           <Suspense fallback={<Skeleton className="h-[420px] rounded-xl" />}>
-            <ListingMap listings={listings} selectedId={selectedId} onSelect={setSelectedId} />
+            <ListingMap listings={listings} districts={filters.districts} selectedId={selectedId} onSelect={setSelectedId} />
           </Suspense>
         )}
         {mapOpen && selected && (
