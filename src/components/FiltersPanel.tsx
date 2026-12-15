@@ -6,6 +6,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Label } from '@/components/ui/label'
 import { MultiChips, SingleChips } from '@/components/Chips'
+import { DistrictPicker } from '@/components/DistrictPicker'
 import { SelectField, TextField } from '@/components/Field'
 import {
   BEDROOM_CHOICES,
@@ -17,6 +18,7 @@ import {
   type Filters,
   type Segment,
 } from '@/lib/filters'
+import { useDistricts } from '@/lib/districts'
 import type { Calc } from '@/lib/listings'
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -48,6 +50,11 @@ export function FiltersPanel({ idPrefix, filters, onFilters, calc, onCalc, onRes
   onReset: () => void
 }) {
   const id = (name: string) => `${idPrefix}-${name}`
+  const { districts } = useDistricts()
+  const changeCities = (cities: string[]) => {
+    const kept = new Set(districts.filter((d) => cities.length === 0 || cities.includes(d.city)).map((d) => d.district))
+    onFilters({ cities, districts: filters.districts.filter((d) => kept.has(d)) })
+  }
   const text = (key: keyof Filters) => ({
     value: filters[key] as string,
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => onFilters({ [key]: e.target.value }),
@@ -68,9 +75,9 @@ export function FiltersPanel({ idPrefix, filters, onFilters, calc, onCalc, onRes
       <Section title="Где">
         <div className="grid gap-1.5">
           <span className="text-sm text-muted-foreground">Город</span>
-          <MultiChips label="Город" value={filters.cities} options={CITIES.map((c) => [c, c])} onChange={(cities) => onFilters({ cities })} />
+          <MultiChips label="Город" value={filters.cities} options={CITIES.map((c) => [c, c])} onChange={changeCities} />
         </div>
-        <TextField id={id('district')} label="Район содержит" placeholder="например, Germasogeia" {...text('district')} />
+        <DistrictPicker cities={filters.cities} value={filters.districts} onChange={(districts) => onFilters({ districts })} />
         <TextField id={id('sea')} label="До моря не дальше, км" type="number" min={0} max={50} step={0.5} placeholder="любое" {...text('sea')} />
       </Section>
 

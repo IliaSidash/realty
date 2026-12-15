@@ -9,7 +9,7 @@ export interface Filters {
   segment: Segment
   deal: Deal
   cities: string[]
-  district: string
+  districts: string[]
   sea: string
   pmin: string
   pmax: string
@@ -36,7 +36,7 @@ export const FOUR_OR_MORE_BEDROOMS = [4, 5, 6, 7, 8, 9, 10, 11, 12]
 export const BEDROOM_CHOICES: [string, string][] = [['0', 'студия'], ['1', '1'], ['2', '2'], ['3', '3'], [FOUR_OR_MORE, '4+']]
 
 export const DEFAULT_FILTERS: Filters = {
-  segment: 'apartment', deal: 'buy', cities: [], district: '', sea: '',
+  segment: 'apartment', deal: 'buy', cities: [], districts: [], sea: '',
   pmin: '', pmax: '', smin: '', smax: '', beds: [], condition: 'any', year: '', delivery: '',
   pv: 'any', vat: 'any', photosReady: false, hideRejected: true, days: '', sort: 'newest', groupDuplicates: true,
 }
@@ -81,12 +81,22 @@ function range(min: string, max: string, unit: string) {
   return max !== '' ? `до ${max}${unit}` : ''
 }
 
+const DISTRICTS_LISTED = 3
+
+function districtsText(districts: string[]) {
+  const names = districts.map((d) => d.replace(/^\p{L}+ - /u, ''))
+  if (names.length === 0) return ''
+  const shown = names.slice(0, DISTRICTS_LISTED).join(', ')
+  const rest = names.length - DISTRICTS_LISTED
+  return `районы: ${shown}${rest > 0 ? ` и ещё ${rest}` : ''}`
+}
+
 export function describeFilters(f: RuleFilters): string {
   const beds = f.beds.map((b) => (b === '0' ? 'студия' : b === FOUR_OR_MORE ? '4+' : b))
   return [
     `${f.segment === 'house' ? 'Дома' : 'Квартиры'}, ${f.deal === 'rent' ? 'аренда' : 'продажа'}`,
     f.cities.length ? f.cities.join(', ') : 'все города',
-    f.district.trim() ? `район «${f.district.trim()}»` : '',
+    districtsText(f.districts),
     f.sea !== '' ? `до моря ≤ ${f.sea} км` : '',
     range(f.pmin, f.pmax, ' €'),
     range(f.smin, f.smax, ' м²'),

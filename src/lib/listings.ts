@@ -68,7 +68,7 @@ export async function fetchListings(f: Filters, offset: number): Promise<{ rows:
     .eq('segment', f.segment)
     .eq('listing_type', f.deal)
   if (f.cities.length) q = q.in('city', f.cities)
-  if (f.district.trim()) q = q.ilike('district', `%${f.district.trim()}%`)
+  if (f.districts.length) q = q.in('district', f.districts)
   if (f.sea !== '') q = q.lte('sea_km', Number(f.sea))
   if (f.pmin !== '') q = q.gte('price', Number(f.pmin))
   if (f.pmax !== '') q = q.lte('price', Number(f.pmax))
