@@ -5,12 +5,13 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { AlertRules } from '@/components/AlertRules'
 import { Login } from '@/components/Login'
 import { Marketplace } from '@/components/Marketplace'
+import { PhotoReview } from '@/components/PhotoReview'
 import type { AlertRule } from '@/lib/rules'
 import { db } from '@/lib/supabase'
 
-type View = 'market' | 'alerts'
+type View = 'market' | 'alerts' | 'admin'
 
-const viewFromHash = (): View => (location.hash === '#alerts' ? 'alerts' : 'market')
+const viewFromHash = (): View => (location.hash === '#alerts' ? 'alerts' : location.hash === '#admin' ? 'admin' : 'market')
 
 export default function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined)
@@ -30,7 +31,7 @@ export default function App() {
   }, [])
 
   const open = (next: View) => {
-    location.hash = next === 'alerts' ? 'alerts' : ''
+    location.hash = next === 'market' ? '' : next
     setView(next)
   }
 
@@ -44,6 +45,7 @@ export default function App() {
               <TabsList>
                 <TabsTrigger value="market">Витрина</TabsTrigger>
                 <TabsTrigger value="alerts">Алерты</TabsTrigger>
+                <TabsTrigger value="admin">Админка</TabsTrigger>
               </TabsList>
             </Tabs>
             <span className="text-sm text-muted-foreground">{session.user.email}</span>
@@ -59,6 +61,7 @@ export default function App() {
             <Marketplace editing={editing} onEditDone={() => setEditing(null)} onOpenAlerts={() => open('alerts')} />
           </div>
           {view === 'alerts' && <AlertRules onEditFilters={(rule) => { setEditing(rule); open('market') }} />}
+          {view === 'admin' && <PhotoReview />}
         </>
       )}
     </div>

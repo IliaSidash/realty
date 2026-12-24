@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { conflictTexts, filledFloorText } from '@/lib/enrichment'
 import { cn } from '@/lib/utils'
 import {
   eur,
@@ -90,6 +91,20 @@ function Mortgage({ l, calc }: { l: Listing; calc: Calc }) {
 const LISTINGS_WORD: Record<string, string> = { one: 'объявление', few: 'объявления', many: 'объявлений', other: 'объявления' }
 const plural = new Intl.PluralRules('ru-RU')
 
+function AgencyFacts({ l }: { l: Listing }) {
+  if (!l.enrichment) return null
+  return (
+    <div className="grid gap-0.5 text-sm text-muted-foreground">
+      <p className="flex flex-wrap gap-x-3">
+        {l.enrichment.sources.map((s) => (
+          <a key={s.url} href={s.url} target="_blank" rel="noopener" className="text-foreground hover:underline">есть на {s.source}</a>
+        ))}
+      </p>
+      {conflictTexts(l.enrichment).map((text) => <p key={text} className="text-amber-700 dark:text-amber-400">расхождение — {text}</p>)}
+    </div>
+  )
+}
+
 function Duplicates({ l }: { l: Listing }) {
   const [items, setItems] = useState<DuplicateListing[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -134,6 +149,8 @@ export function ListingCard({ l, calc }: { l: Listing; calc: Calc }) {
     l.sqm ? `${Math.round(l.sqm)} м²` : '',
     !isRent(l) && l.price_per_sqm ? `${eur.format(l.price_per_sqm)}/м²` : '',
     l.build_year ? `${l.build_year} г.` : '',
+    filledFloorText(l.enrichment),
+    l.enrichment?.energy_class ? `энергокласс ${l.enrichment.energy_class}` : '',
     seaText(l.sea_km),
   ].filter(Boolean)
 
@@ -157,6 +174,7 @@ export function ListingCard({ l, calc }: { l: Listing; calc: Calc }) {
         </div>
         <Mortgage l={l} calc={calc} />
         <Duplicates l={l} />
+        <AgencyFacts l={l} />
         <div>
           <Button variant="link" size="sm" className="h-auto p-0" onClick={async () => setHistory(await fetchPriceHistory(l.id))}>
             история цены

@@ -1,4 +1,5 @@
 import { db } from './supabase'
+import type { Enrichment } from './enrichment'
 import { bedroomsIn, hidesRejected, type Filters } from './filters'
 
 export const PAGE_SIZE = 40
@@ -42,13 +43,14 @@ export interface Listing {
   dup_group: number | null
   dup_count: number
   source: string
+  enrichment: Enrichment | null
 }
 
 const COLUMNS = [
   'id', 'title', 'segment', 'listing_type', 'property_type', 'price', 'sqm', 'price_per_sqm', 'bedrooms',
   'city', 'district', 'url', 'lat', 'lng', 'photo_url', 'first_seen_at',
   'est_rent', 'est_rent_low', 'est_rent_high', 'est_basis', 'est_yield',
-  'sea_km', 'build_year', 'delivery_year', 'delivery_month', 'age_verdict', 'photo_verdict', 'is_new_build', 'vat', 'pv', 'dup_group', 'dup_count', 'source',
+  'sea_km', 'build_year', 'delivery_year', 'delivery_month', 'age_verdict', 'photo_verdict', 'is_new_build', 'vat', 'pv', 'dup_group', 'dup_count', 'source', 'enrichment',
 ].join(',')
 
 const ORDER: Record<Filters['sort'], [string, { ascending: boolean; nullsFirst?: boolean }]> = {
