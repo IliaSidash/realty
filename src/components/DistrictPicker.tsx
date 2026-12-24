@@ -44,8 +44,8 @@ export function DistrictPicker({ cities, value, onChange }: {
                       data-checked={value.includes(d.district)}
                       onSelect={() => toggle(d.district)}
                     >
-                      {shortDistrict(city, d.district)}
-                      <span className="ml-auto text-xs text-muted-foreground">{count.format(d.listings)}</span>
+                      <span className="flex-1">{shortDistrict(city, d.district)}</span>
+                      <span className="text-xs text-muted-foreground tabular-nums">{count.format(d.listings)}</span>
                     </CommandItem>
                   ))}
                 </CommandGroup>
