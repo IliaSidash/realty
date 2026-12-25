@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { buildYearText } from '@/lib/buildYear'
 import { conflictTexts, filledFloorText } from '@/lib/enrichment'
 import { cn } from '@/lib/utils'
 import {
@@ -148,7 +149,7 @@ export function ListingCard({ l, calc }: { l: Listing; calc: Calc }) {
     roomsText(l),
     l.sqm ? `${Math.round(l.sqm)} м²` : '',
     !isRent(l) && l.price_per_sqm ? `${eur.format(l.price_per_sqm)}/м²` : '',
-    l.build_year ? `${l.build_year} г.` : '',
+    buildYearText(l.build_year, l.description_year, l.listed_year),
     filledFloorText(l.enrichment),
     l.enrichment?.energy_class ? `энергокласс ${l.enrichment.energy_class}` : '',
     seaText(l.sea_km),

@@ -33,6 +33,8 @@ export interface Listing {
   est_yield: number | null
   sea_km: number | null
   build_year: number | null
+  description_year: number | null
+  listed_year: number | null
   delivery_year: number | null
   delivery_month: number | null
   age_verdict: string | null
@@ -50,7 +52,7 @@ const COLUMNS = [
   'id', 'title', 'segment', 'listing_type', 'property_type', 'price', 'sqm', 'price_per_sqm', 'bedrooms',
   'city', 'district', 'url', 'lat', 'lng', 'photo_url', 'first_seen_at',
   'est_rent', 'est_rent_low', 'est_rent_high', 'est_basis', 'est_yield',
-  'sea_km', 'build_year', 'delivery_year', 'delivery_month', 'age_verdict', 'photo_verdict', 'is_new_build', 'vat', 'pv', 'dup_group', 'dup_count', 'source', 'enrichment',
+  'sea_km', 'build_year', 'description_year', 'listed_year:attrs->attrs__construction-year', 'delivery_year', 'delivery_month', 'age_verdict', 'photo_verdict', 'is_new_build', 'vat', 'pv', 'dup_group', 'dup_count', 'source', 'enrichment',
 ].join(',')
 
 const ORDER: Record<Filters['sort'], [string, { ascending: boolean; nullsFirst?: boolean }]> = {
