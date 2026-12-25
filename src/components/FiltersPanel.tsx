@@ -103,6 +103,9 @@ export function FiltersPanel({ idPrefix, filters, onFilters, calc, onCalc, onRes
         <CheckField id={id('group-duplicates')} checked={filters.groupDuplicates} onChange={(groupDuplicates) => onFilters({ groupDuplicates })}>
           один объект — одна карточка (сводить объявления разных агентств)
         </CheckField>
+        <CheckField id={id('hide-viewed')} checked={filters.hideViewed} onChange={(hideViewed) => onFilters({ hideViewed })}>
+          скрыть просмотренные
+        </CheckField>
         <CheckField id={id('hide-rejected')} checked={filters.hideRejected} onChange={(hideRejected) => onFilters({ hideRejected })}>
           скрыть отсеянные (строится по описанию, рендеры и стройка на фото, снято; стройку не скрывает, если задан срок сдачи или состояние «строится»)
         </CheckField>

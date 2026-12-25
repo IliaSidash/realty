@@ -46,13 +46,14 @@ export interface Listing {
   dup_count: number
   source: string
   enrichment: Enrichment | null
+  viewed_at: string | null
 }
 
 const COLUMNS = [
   'id', 'title', 'segment', 'listing_type', 'property_type', 'price', 'sqm', 'price_per_sqm', 'bedrooms',
   'city', 'district', 'url', 'lat', 'lng', 'photo_url', 'first_seen_at',
   'est_rent', 'est_rent_low', 'est_rent_high', 'est_basis', 'est_yield',
-  'sea_km', 'build_year', 'description_year', 'listed_year:attrs->attrs__construction-year', 'delivery_year', 'delivery_month', 'age_verdict', 'photo_verdict', 'is_new_build', 'vat', 'pv', 'dup_group', 'dup_count', 'source', 'enrichment',
+  'sea_km', 'build_year', 'description_year', 'listed_year:attrs->attrs__construction-year', 'delivery_year', 'delivery_month', 'age_verdict', 'photo_verdict', 'is_new_build', 'vat', 'pv', 'dup_group', 'dup_count', 'source', 'enrichment', 'viewed_at',
 ].join(',')
 
 const ORDER: Record<Filters['sort'], [string, { ascending: boolean; nullsFirst?: boolean }]> = {
@@ -92,6 +93,7 @@ export async function fetchListings(f: Filters, offset: number): Promise<{ rows:
   if (f.photosReady) q = q.eq('photo_verdict', 'ready')
   else if (hidesRejected(f)) q = q.or(`photo_verdict.is.null,photo_verdict.not.in.(${PHOTO_REJECTED.join(',')})`)
   if (f.groupDuplicates) q = q.eq('dup_primary', true)
+  if (f.hideViewed) q = q.is('viewed_at', null)
   if (f.days !== '') q = q.gte('first_seen_at', new Date(Date.now() - Number(f.days) * DAY_MS).toISOString())
 
   const [column, options] = ORDER[f.sort]
@@ -103,6 +105,44 @@ export async function fetchListings(f: Filters, offset: number): Promise<{ rows:
     est_rent: l.est_rent === null ? null : Number(l.est_rent),
   }))
   return { rows, total: count ?? 0 }
+}
+
+export async function saveViewed(l: Listing, viewedAt: string | null): Promise<void> {
+  const update = db.from('residential_listings').update({ viewed_at: viewedAt })
+  const { error } = await (l.dup_group === null ? update.eq('id', l.id) : update.eq('dup_group', l.dup_group))
+  if (error) throw new Error(error.message)
+}
+
+export type ListingGroup = Pick<Listing, 'dup_group' | 'dup_count'> & { ids: number[] }
+
+async function fetchGroup(id: number): Promise<ListingGroup> {
+  const { data, error } = await db.from('residential_listings').select('dup_group,dup_count').eq('id', id).single()
+  if (error) throw new Error(error.message)
+  const members = data.dup_group === null ? [] : await fetchDuplicates(data.dup_group)
+  return { ...data, ids: members.map((m) => m.id) }
+}
+
+export async function linkListings(id: number, other: number): Promise<ListingGroup> {
+  const { error } = await db.rpc('link_listings', { p_id: id, p_other: other })
+  if (error) throw new Error(error.message)
+  return fetchGroup(id)
+}
+
+export async function unlinkListing(id: number): Promise<void> {
+  const { error } = await db.rpc('unlink_listing', { p_id: id })
+  if (error) throw new Error(error.message)
+}
+
+export const listingIdFrom = (text: string) => {
+  const id = /\/adv\/(\d+)|^\s*(\d+)\s*$/.exec(text)
+  return id ? Number(id[1] ?? id[2]) : null
+}
+
+export async function fetchLinkedIds(ids: number[]): Promise<Set<number>> {
+  const list = ids.join(',')
+  const { data, error } = await db.from('listing_links').select('listing_id,other_id').or(`listing_id.in.(${list}),other_id.in.(${list})`)
+  if (error) throw new Error(error.message)
+  return new Set(data.flatMap((l) => [Number(l.listing_id), Number(l.other_id)]))
 }
 
 export interface DuplicateListing {

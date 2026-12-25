@@ -9,7 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { FiltersPanel } from '@/components/FiltersPanel'
 import { ListingCard } from '@/components/ListingCard'
 import { DEFAULT_FILTERS, describeFilters, ruleFilters, SORT_OPTIONS, type Filters, type Sort } from '@/lib/filters'
-import { count, fetchListings, PAGE_SIZE, type Calc, type Listing } from '@/lib/listings'
+import { count, fetchListings, PAGE_SIZE, saveViewed, type Calc, type Listing, type ListingGroup } from '@/lib/listings'
 import { shortDistrict, type DistrictOutline } from '@/lib/districts'
 import type { AlertRule } from '@/lib/rules'
 import { loadSettings, saveSettings } from '@/lib/settings'
@@ -70,6 +70,27 @@ export function Marketplace({ editing, onEditDone, onOpenAlerts }: {
   }, [filters, load])
 
   const selected = listings.find((l) => l.id === selectedId)
+  const loadedMatching = filters.hideViewed ? listings.filter((l) => !l.viewed_at).length : listings.length
+
+  const markViewed = async (target: Listing, viewed: boolean) => {
+    const viewedAt = viewed ? new Date().toISOString() : null
+    const sameObject = (l: Listing) => l.id === target.id || (target.dup_group !== null && l.dup_group === target.dup_group)
+    const apply = (value: string | null) => setListings((prev) => prev.map((l) => (sameObject(l) ? { ...l, viewed_at: value } : l)))
+    apply(viewedAt)
+    try {
+      await saveViewed(target, viewedAt)
+    } catch (e) {
+      apply(target.viewed_at)
+      toast.error(`Отметка не сохранилась: ${(e as Error).message}`)
+    }
+  }
+
+  const regroup = (target: Listing, group: ListingGroup) => {
+    const { ids, ...patch } = group
+    const absorbed = (l: Listing) => filters.groupDuplicates && l.id !== target.id && ids.includes(l.id)
+    setListings((prev) => prev.filter((l) => !absorbed(l)).map((l) => (l.id === target.id ? { ...l, ...patch } : l)))
+    toast.success(group.dup_count > target.dup_count ? 'Объявления объединены' : 'Объявление отделено')
+  }
 
   const patchFilters = (patch: Partial<Filters>) => setFilters((f) => ({ ...f, ...patch }))
   const toggleDistrict = ({ city, district }: DistrictOutline) => {
@@ -169,7 +190,7 @@ export function Marketplace({ editing, onEditDone, onOpenAlerts }: {
         )}
         {mapOpen && selected && (
           <div className="relative rounded-xl ring-2 ring-primary">
-            <ListingCard l={selected} calc={calc} />
+            <ListingCard l={selected} calc={calc} onViewed={markViewed} onGrouped={regroup} />
             <Button variant="secondary" size="icon-sm" className="absolute -top-3 -right-3 rounded-full shadow" aria-label="Закрыть" onClick={() => setSelectedId(null)}>
               <XIcon />
             </Button>
@@ -177,14 +198,14 @@ export function Marketplace({ editing, onEditDone, onOpenAlerts }: {
         )}
 
         <div className="flex flex-col gap-3">
-          {listings.map((l) => <ListingCard key={l.id} l={l} calc={calc} />)}
+          {listings.map((l) => <ListingCard key={l.id} l={l} calc={calc} onViewed={markViewed} onGrouped={regroup} />)}
           {loading && listings.length === 0 && Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-40 rounded-xl" />)}
           {!loading && !error && listings.length === 0 && (
             <div className="rounded-xl border border-dashed p-8 text-center text-muted-foreground">Ничего не найдено. Ослабьте фильтры.</div>
           )}
         </div>
         {hasMore && (
-          <Button variant="ghost" className="self-center" disabled={loading} onClick={() => load(filters, listings.length)}>
+          <Button variant="ghost" className="self-center" disabled={loading} onClick={() => load(filters, loadedMatching)}>
             {loading ? 'Загрузка…' : 'Показать ещё'}
           </Button>
         )}

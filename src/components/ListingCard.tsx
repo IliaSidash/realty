@@ -2,12 +2,12 @@ import { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { Duplicates } from '@/components/Duplicates'
 import { buildYearText } from '@/lib/buildYear'
 import { conflictTexts, filledFloorText } from '@/lib/enrichment'
 import { cn } from '@/lib/utils'
 import {
   eur,
-  fetchDuplicates,
   fetchPriceHistory,
   isFresh,
   isFromTelegram,
@@ -18,8 +18,8 @@ import {
   seaText,
   VAT_ON_TOP,
   type Calc,
-  type DuplicateListing,
   type Listing,
+  type ListingGroup,
 } from '@/lib/listings'
 
 type Tone = 'good' | 'warn' | 'plain'
@@ -47,6 +47,7 @@ function stateTags(l: Listing): [Tone, string][] {
   if (l.pv === 'yes') tags.push(['good', '☀️ фотовольтаика'])
   if (l.pv === 'provision') tags.push(['plain', '☀️ подготовка под фотовольтаику'])
   if (isFresh(l)) tags.push(['good', 'новое объявление'])
+  if (l.viewed_at) tags.push(['plain', 'просмотрено'])
   return tags
 }
 
@@ -89,9 +90,6 @@ function Mortgage({ l, calc }: { l: Listing; calc: Calc }) {
   )
 }
 
-const LISTINGS_WORD: Record<string, string> = { one: 'объявление', few: 'объявления', many: 'объявлений', other: 'объявления' }
-const plural = new Intl.PluralRules('ru-RU')
-
 function AgencyFacts({ l }: { l: Listing }) {
   if (!l.enrichment) return null
   return (
@@ -106,42 +104,14 @@ function AgencyFacts({ l }: { l: Listing }) {
   )
 }
 
-function Duplicates({ l }: { l: Listing }) {
-  const [items, setItems] = useState<DuplicateListing[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  if (l.dup_group === null || l.dup_count < 2) return null
-  const others = (items ?? []).filter((d) => d.id !== l.id)
-  const load = async () => {
-    try {
-      setItems(await fetchDuplicates(l.dup_group!))
-    } catch (e) {
-      setError((e as Error).message)
-    }
-  }
-  return (
-    <div className="text-sm">
-      {items === null ? (
-        <Button variant="link" size="sm" className="h-auto p-0" onClick={load}>
-          ещё {l.dup_count - 1} {LISTINGS_WORD[plural.select(l.dup_count - 1)]} этого объекта
-        </Button>
-      ) : (
-        <ul className="grid gap-0.5 text-muted-foreground">
-          {others.map((d) => (
-            <li key={d.id}>
-              <a href={d.url} target="_blank" rel="noopener" className="text-foreground hover:underline">{isFromTelegram(d) ? 'пост в Telegram' : `объявление ${d.id}`}</a>
-              {' · '}<span className="tabular-nums">{eur.format(d.price)}</span>
-              {d.first_seen_at ? ` · с ${new Date(d.first_seen_at).toLocaleDateString('ru-RU')}` : ''}
-            </li>
-          ))}
-          {others.length === 0 && <li>других активных объявлений нет</li>}
-        </ul>
-      )}
-      {error && <p className="text-destructive">Не удалось загрузить: {error}</p>}
-    </div>
-  )
-}
-
-export function ListingCard({ l, calc }: { l: Listing; calc: Calc }) {
+export function ListingCard({ l, calc, onViewed, onGrouped }: {
+  l: Listing
+  calc: Calc
+  onViewed: (l: Listing, viewed: boolean) => void
+  onGrouped: (l: Listing, group: ListingGroup) => void
+}) {
+  const markViewed = () => { if (!l.viewed_at) onViewed(l, true) }
+  const openHandlers = { onClick: markViewed, onAuxClick: (e: React.MouseEvent) => { if (e.button === 1) markViewed() } }
   const [history, setHistory] = useState<string | null>(null)
   const meta = [
     `${l.city}${l.district ? `, ${l.district}` : ''}`,
@@ -156,15 +126,15 @@ export function ListingCard({ l, calc }: { l: Listing; calc: Calc }) {
   ].filter(Boolean)
 
   return (
-    <Card className="grid gap-0 py-0 sm:grid-cols-[200px_minmax(0,1fr)]">
-      <a href={l.url} target="_blank" rel="noopener" className="block min-h-36 bg-muted">
+    <Card className={cn('grid gap-0 py-0 sm:grid-cols-[200px_minmax(0,1fr)]', l.viewed_at && 'opacity-60')}>
+      <a href={l.url} target="_blank" rel="noopener" className="block min-h-36 bg-muted" {...openHandlers}>
         {l.photo_url
           ? <img src={l.photo_url} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-full max-h-56 object-cover sm:max-h-none" />
           : <div className="grid h-full min-h-36 place-items-center text-sm text-muted-foreground">нет фото</div>}
       </a>
       <div className="grid min-w-0 gap-2 p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <a href={l.url} target="_blank" rel="noopener" className="min-w-0 flex-[1_1_220px] font-medium hover:underline">{l.title}</a>
+          <a href={l.url} target="_blank" rel="noopener" className="min-w-0 flex-[1_1_220px] font-medium hover:underline" {...openHandlers}>{l.title}</a>
           <div className="flex flex-col items-start gap-0.5 sm:items-end sm:text-right"><Prices l={l} /></div>
         </div>
         <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
@@ -174,9 +144,12 @@ export function ListingCard({ l, calc }: { l: Listing; calc: Calc }) {
           {stateTags(l).map(([tone, text]) => <Badge key={text} variant="secondary" className={TONE[tone]}>{text}</Badge>)}
         </div>
         <Mortgage l={l} calc={calc} />
-        <Duplicates l={l} />
+        <Duplicates l={l} onGrouped={onGrouped} />
         <AgencyFacts l={l} />
         <div>
+          <Button variant="link" size="sm" className="mr-4 h-auto p-0" onClick={() => onViewed(l, !l.viewed_at)}>
+            {l.viewed_at ? 'снять «просмотрено»' : 'отметить просмотренным'}
+          </Button>
           <Button variant="link" size="sm" className="h-auto p-0" onClick={async () => setHistory(await fetchPriceHistory(l.id))}>
             история цены
           </Button>
